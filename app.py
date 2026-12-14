@@ -119,3 +119,8 @@ def remove_song(job_id: str):
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)
