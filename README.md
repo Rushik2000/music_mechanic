@@ -22,3 +22,6 @@ Open http://127.0.0.1:8000
 - Songs and stems are saved in `data/`. Delete it to free space.
 - Restarting the server clears the song list.
 - Exporting with sliders above 100% can clip (distort).
+
+# music_mechanic
+One app provides multiple features like vocal and instrument separator, YT link to mp3 downloader and many more coming soon.
