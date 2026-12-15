@@ -38,6 +38,7 @@ Then open http://127.0.0.1:8000. Press Ctrl+C to stop.
 ## Notes
 - The first split downloads the model, so it needs internet.
 - Splitting on a CPU can take several minutes.
+- Songs are limited to 50 MB. To change it, edit `MAX_UPLOAD_MB` in `app.py`.
 - NVIDIA GPU on Windows:
 
       pip uninstall -y torch torchaudio

@@ -10,6 +10,7 @@ from starlette.background import BackgroundTask
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 STEMS = ("vocals", "drums", "bass", "other")
+MAX_UPLOAD_MB = 50  # change this to allow bigger songs
 
 
 def clear_data():
@@ -63,6 +64,11 @@ def separate(job_id, src):
             jobs[job_id] = {"status": "error", "detail": str(e)}
 
 
+@app.get("/api/config")
+def config():
+    return {"max_upload_mb": MAX_UPLOAD_MB}
+
+
 @app.post("/api/songs")
 def upload(file: UploadFile = File(...)):
     ext = Path(file.filename or "").suffix.lower()
@@ -72,8 +78,15 @@ def upload(file: UploadFile = File(...)):
     folder = DATA / job_id
     folder.mkdir(parents=True)
     src = folder / f"input{ext}"
+    size = 0
     with src.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+        while chunk := file.file.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_UPLOAD_MB * 1024 * 1024:
+                f.close()
+                shutil.rmtree(folder, ignore_errors=True)
+                raise HTTPException(413, f"That file is too big. The limit is {MAX_UPLOAD_MB} MB.")
+            f.write(chunk)
     jobs[job_id] = {"status": "queued"}
     threading.Thread(target=separate, args=(job_id, src), daemon=True).start()
     return {"id": job_id}

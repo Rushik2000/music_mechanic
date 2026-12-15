@@ -146,6 +146,11 @@ async function load(id) {
 $("file").onchange = async e => {
   const file = e.target.files[0];
   if (!file || busy) return;
+  if (file.size > maxMb * 1024 * 1024) {
+    $("msg").textContent = `That file is ${(file.size / 1048576).toFixed(1)} MB. The limit is ${maxMb} MB.`;
+    e.target.value = "";
+    return;
+  }
   setBusy(true);
   songName = cleanName(file.name);
   ctx = ctx || new AudioContext();
@@ -216,6 +221,12 @@ function wav(buf) {
     v.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 32767, true);
   return new Blob([v], {type: "audio/wav"});
 }
+
+let maxMb = 50;
+fetch("/api/config").then(r => r.json()).then(c => {
+  maxMb = c.max_upload_mb;
+  if (!busy && !currentId) $("msg").textContent = `MP3, WAV, FLAC or M4A, up to ${maxMb} MB.`;
+}).catch(() => {});
 
 let downloading = false, songName = "song";
 const cleanName = n => n.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "").trim().replace(/\s+/g, "-") || "song";
