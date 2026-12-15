@@ -47,3 +47,28 @@ Then open http://127.0.0.1:8000. Press Ctrl+C to stop.
 - Refreshing the page or restarting the server clears the current song from the screen; its files stay in `data/`.
 - Exporting with sliders above 100% can clip (distort).
  
+## Troubleshooting
+ 
+### The app won't start, or you see errors from installed packages
+The virtual environment may be damaged, for example after a Git cleanup. It only holds installed packages, so you can safely rebuild it. In Command Prompt:
+ 
+    cd /d "D:\Git projects\music_mechanic"
+    deactivate
+    rmdir /s /q .venv
+    py -3.12 -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    python app.py
+ 
+Change the folder in the first line if your project is somewhere else. If `deactivate` says it isn't recognized, ignore that and continue. The install takes a while because PyTorch is large.
+ 
+Then check that Git is not tracking the environment. This should print nothing:
+ 
+    git ls-files .venv
+ 
+### "Could not find a version that satisfies the requirement torch==2.5.1"
+You are on Python 3.13 or newer. Install Python 3.12 (`winget install -e --id Python.Python.3.12`), open a new Command Prompt and rebuild the environment with the steps above.
+ 
+### "'source' is not recognized"
+`source` is for macOS and Linux. On Windows, use `.venv\Scripts\activate`.
+ 

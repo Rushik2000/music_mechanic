@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -11,6 +12,7 @@ STEMS = ("vocals", "drums", "bass", "other")
 app = FastAPI()
 jobs = {}
 lock = threading.Lock()  # separate one song at a time
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 def separate(job_id, src):
