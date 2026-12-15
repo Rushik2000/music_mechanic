@@ -1,33 +1,64 @@
 import shutil, subprocess, sys, tempfile, threading, uuid
+from contextlib import asynccontextmanager
 import imageio_ffmpeg
 from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 STEMS = ("vocals", "drums", "bass", "other")
-app = FastAPI()
+
+
+def clear_data():
+    if DATA.exists():
+        shutil.rmtree(DATA, ignore_errors=True)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    clear_data()  # leftovers from a crash or a force-closed window
+    yield
+    clear_data()  # normal stop with Ctrl+C
+
+
+app = FastAPI(lifespan=lifespan)
 jobs = {}
 lock = threading.Lock()  # separate one song at a time
-app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+procs = {}
+discarded = set()  # songs removed while still processing
 
 
 def separate(job_id, src):
     with lock:
+        folder = src.parent
+        if job_id in discarded:
+            discarded.discard(job_id)
+            shutil.rmtree(folder, ignore_errors=True)
+            return
         jobs[job_id] = {"status": "working"}
-        out = src.parent / "out"
         try:
-            r = subprocess.run(
-                [sys.executable, "-m", "demucs", "-n", "htdemucs", "--overlap", "0.1", "-j", "2", "-o", str(out), str(src)],
-                capture_output=True, text=True, errors="replace")
-            ok = r.returncode == 0
-            if not ok:
-                print(r.stderr)
-            jobs[job_id] = {"status": "done"} if ok else {
-                "status": "error", "detail": r.stderr.strip()[-400:]}
+            p = subprocess.Popen(
+                [sys.executable, "-m", "demucs", "-n", "htdemucs", "--overlap", "0.1", "-j", "2",
+                 "-o", str(folder / "out"), str(src)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+            procs[job_id] = p
+            _, err = p.communicate()
+            procs.pop(job_id, None)
+            if job_id in discarded:
+                discarded.discard(job_id)
+                shutil.rmtree(folder, ignore_errors=True)
+                jobs.pop(job_id, None)
+                return
+            if p.returncode == 0:
+                jobs[job_id] = {"status": "done"}
+            else:
+                print(err)
+                jobs[job_id] = {"status": "error", "detail": err.strip()[-400:]}
         except Exception as e:
             jobs[job_id] = {"status": "error", "detail": str(e)}
 
@@ -107,7 +138,12 @@ def remove_song(job_id: str):
     if len(job_id) != 32 or any(c not in "0123456789abcdef" for c in job_id):
         raise HTTPException(404, "Song not found.")
     if jobs.get(job_id, {}).get("status") in ("queued", "working"):
-        raise HTTPException(409, "This song is still processing.")
+        discarded.add(job_id)  # cleaned up as soon as processing stops
+        p = procs.get(job_id)
+        if p:
+            p.terminate()
+        jobs.pop(job_id, None)
+        return {"removed": job_id}
     folder = DATA / job_id
     if folder.exists():
         try:
@@ -118,9 +154,17 @@ def remove_song(job_id: str):
     return {"removed": job_id}
 
 
+@app.post("/api/songs/{job_id}/remove")
+def remove_song_beacon(job_id: str):
+    return remove_song(job_id)  # the browser sends this when the page is closed or refreshed
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 if __name__ == "__main__":

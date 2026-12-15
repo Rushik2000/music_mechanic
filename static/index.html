@@ -2,7 +2,6 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Mechanic</title>
-<link rel="icon" href="/static/logo-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap">
 <style>
 :root{--bg:#f3efe6;--ink:#141414;--mute:#5c5c5c;--card:#fff;--blue:#2b3fd6;color-scheme:light}
@@ -153,11 +152,16 @@ $("file").onchange = async e => {
   $("remove").hidden = true;
   $("msg").textContent = "Uploading your song";
   try {
+    if (currentId) {  // a new song replaces the old one, so delete the old files
+      const oldId = currentId;
+      currentId = null; tracks.forEach(t => t.gain.disconnect()); tracks = [];
+      try { await fetch(`/api/songs/${oldId}`, {method: "DELETE"}); } catch {}
+    }
     const body = new FormData(); body.append("file", file);
     let res = await fetch("/api/songs", {method: "POST", body});
     let data = await res.json();
     if (!res.ok) throw new Error(data.detail);
-    const id = data.id;
+    const id = data.id; currentId = id;
     $("msg").textContent = "Splitting the song. This can take several minutes without a GPU.";
     do {
       await new Promise(r => setTimeout(r, 2000));
@@ -172,6 +176,10 @@ $("file").onchange = async e => {
   }
   setBusy(false); e.target.value = "";
 };
+
+addEventListener("pagehide", () => {
+  if (currentId) navigator.sendBeacon(`/api/songs/${currentId}/remove`);
+});
 
 $("remove").onclick = async () => {
   if (!currentId || !confirm("Remove this song and delete its files?")) return;
