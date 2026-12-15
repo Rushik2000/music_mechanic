@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Mechanic</title>
+<link rel="icon" href="/static/logo-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap">
 <style>
 :root{--bg:#f3efe6;--ink:#141414;--mute:#5c5c5c;--card:#fff;--blue:#2b3fd6;color-scheme:light}
@@ -21,7 +22,7 @@ button:disabled{opacity:.5}
 .add:focus-within,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #msg{margin:12px 0 0;color:var(--mute);overflow-wrap:anywhere}
 #time{display:block;text-align:right;color:var(--mute);margin-top:8px}
-#links a{display:inline-block;margin:4px;text-decoration:none}
+#links button{margin:4px}button[aria-busy=true]{cursor:wait}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 24px));height:76px;display:flex;gap:8px;padding:10px;background:var(--card);border-radius:38px;box-shadow:0 8px 32px #00000033}
 nav button{flex:1;border:0;white-space:nowrap}
 nav button[data-tab=profile]{flex:0 0 56px;padding:0;display:grid;place-items:center}
@@ -137,7 +138,7 @@ async function load(id) {
   currentId = id; tracks = loaded; offset = 0; duration = tracks[0].buffer.duration;
   $("seek").max = duration; $("music").value = 1; $("mval").textContent = "100%";
   $("channels").innerHTML = ""; tracks.forEach(channel);
-  $("links").innerHTML = "Download a single stem: " + [...Object.keys(NAMES), "instrumental"].map(n => `<a href="/api/songs/${id}/${n}/mp3" download>${n === "instrumental" ? "instrumental (no vocals)" : n}</a>`).join("");
+  $("links").innerHTML = "Download a single stem: " + [...Object.keys(NAMES), "instrumental"].map(n => `<button data-dl="${n}">${n === "instrumental" ? "instrumental (no vocals)" : n}</button>`).join("");
   $("mixer").hidden = false;
   $("remove").hidden = false;
 }
@@ -146,6 +147,7 @@ $("file").onchange = async e => {
   const file = e.target.files[0];
   if (!file || busy) return;
   setBusy(true);
+  songName = cleanName(file.name);
   ctx = ctx || new AudioContext();
   if (playing) stop();
   $("mixer").hidden = true;
@@ -215,27 +217,53 @@ function wav(buf) {
   return new Blob([v], {type: "audio/wav"});
 }
 
-$("export").onclick = async () => {
+let downloading = false, songName = "song";
+const cleanName = n => n.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "").trim().replace(/\s+/g, "-") || "song";
+const dlButtons = () => document.querySelectorAll("#links button, #export");
+
+async function runDownload(btn, busyLabel, job) {
+  if (downloading) return;  // one download at a time
+  downloading = true;
+  const label = btn.textContent;
+  dlButtons().forEach(b => b.disabled = true);
+  btn.textContent = busyLabel; btn.setAttribute("aria-busy", "true");
+  try { await job(); }
+  catch (err) { $("msg").textContent = "Download didn't work: " + err.message; }
+  btn.textContent = label; btn.removeAttribute("aria-busy");
+  dlButtons().forEach(b => b.disabled = false);
+  downloading = false;
+}
+
+function save(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+$("links").onclick = e => {
+  const b = e.target.closest("button[data-dl]");
+  if (!b || !currentId) return;
+  const name = b.dataset.dl, id = currentId;
+  runDownload(b, "Preparing…", async () => {
+    const res = await fetch(`/api/songs/${id}/${name}/mp3`);
+    if (!res.ok) throw new Error("the MP3 could not be created.");
+    save(await res.blob(), `${songName}-${name}.mp3`);
+  });
+};
+
+$("export").onclick = () => runDownload($("export"), "Preparing MP3…", async () => {
   const first = tracks[0].buffer;
   const off = new OfflineAudioContext(2, first.length, first.sampleRate);
   tracks.forEach(t => {
-    const s = off.createBufferSource(), g = off.createGain();
-    s.buffer = t.buffer; g.gain.value = level(t);
-    s.connect(g).connect(off.destination); s.start();
+    const src = off.createBufferSource(), g = off.createGain();
+    src.buffer = t.buffer; g.gain.value = level(t);
+    src.connect(g).connect(off.destination); src.start();
   });
-  $("export").disabled = true;
-  try {
-    const body = new FormData(); body.append("file", wav(await off.startRendering()), "mix.wav");
-    const res = await fetch("/api/mp3", {method: "POST", body});
-    if (!res.ok) throw new Error("MP3 conversion failed.");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(await res.blob());
-    a.download = "mix.mp3"; a.click();
-  } catch (err) {
-    $("msg").textContent = "Export didn't work: " + err.message;
-  }
-  $("export").disabled = false;
-};
+  const body = new FormData(); body.append("file", wav(await off.startRendering()), "mix.wav");
+  const res = await fetch("/api/mp3", {method: "POST", body});
+  if (!res.ok) throw new Error("MP3 conversion failed.");
+  save(await res.blob(), `${songName}-mix.mp3`);
+});
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => {
     x.setAttribute("aria-pressed", x === b);
