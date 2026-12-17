@@ -1,10 +1,12 @@
 // Feature: YouTube to MP3. Convert a link, then download it or send it to the Mixer.
-downloadSelectors.push("#ytdl");
+downloadSelectors.push("#ytdl", "#ytdiscard");  // locked while a download runs
+let ytHint = "Single videos only.";  // the message shown on the starting screen
 document.addEventListener("mixer-busy", e => { $("ytmix").disabled = e.detail; });
 
 configReady.then(c => {
   if (!c.max_youtube_minutes) return;
-  $("ytmsg").textContent = `Single videos only, up to ${c.max_youtube_minutes} minutes. Use content you have the right to download.`;
+  ytHint = `Single videos only, up to ${c.max_youtube_minutes} minutes. Use content you have the right to download.`;
+  if (!ytBusy && !ytId) $("ytmsg").textContent = ytHint;
 });
 
 let ytId = null, ytTitle = "", ytBusy = false;
@@ -61,4 +63,15 @@ $("ytmix").onclick = () => {
     if (!res.ok) throw new Error(data.detail);
     return data.id;
   }, title);
+};
+
+$("ytdiscard").onclick = async () => {
+  if (!ytId || ytBusy) return;
+  const old = ytId;
+  ytId = null; ytTitle = "";
+  $("ytresult").hidden = true;
+  $("yturl").value = "";
+  $("ytmsg").textContent = ytHint;
+  $("yturl").focus();
+  try { await fetch(`/api/songs/${old}`, {method: "DELETE"}); } catch {}
 };
