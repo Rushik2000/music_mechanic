@@ -10,10 +10,40 @@ One app for several music tools. It runs locally on your computer.
 - **YT - mp3:** paste a YouTube link (single video, up to 15 minutes), download the audio as MP3 or send it to the Mixer
 - **Coming soon:** profile, voiceover ducking
 
+## Project structure
+
+    music_mechanic/
+      app.py                  starts the app and plugs in each feature
+      run.bat                 double-click to start on Windows
+      requirements.txt
+      backend/
+        config.py             limits and settings (upload size, video length)
+        jobs.py               shared job tracking and cleanup
+        audio.py              MP3 conversion
+        separation.py         splitting songs into stems (Demucs)
+        routes/
+          system.py           settings the page reads
+          songs.py            job status and removal (shared)
+          mixer.py            feature: Mixer
+          youtube.py          feature: YouTube to MP3
+      static/
+        index.html            the page
+        css/style.css         styles
+        js/common.js          shared helpers, downloads, tabs
+        js/mixer.js           feature: Mixer
+        js/youtube.js         feature: YouTube to MP3
+        js/main.js            page close cleanup
+
+## Adding a feature
+1. Create `backend/routes/<feature>.py` with a `router = APIRouter()` and your endpoints.
+2. Add the module to the import and the list in `app.py`.
+3. Create `static/js/<feature>.js` and add its `<script>` tag in `static/index.html` (before `main.js`).
+4. Add its tab in the bottom bar and its section in `static/index.html`.
+5. If it has download buttons, add their selectors with `downloadSelectors.push(...)`.
+
 ## You need
 - Python 3.10, 3.11 or 3.12 (3.13 and newer won't work)
 - FFmpeg on your PATH (Windows: `winget install ffmpeg`, macOS: `brew install ffmpeg`, Ubuntu: `sudo apt install ffmpeg`)
-- Deno, for YouTube downloads (Windows: `winget install DenoLand.Deno`). The app shows a reminder if it is missing.
 
 Only download content you own, that is licensed for it, or where the creator allows it. YouTube's terms restrict downloading.
 
