@@ -2,4 +2,5 @@
 addEventListener("pagehide", () => {
   if (currentId) navigator.sendBeacon(`/api/songs/${currentId}/remove`);
   if (ytId) navigator.sendBeacon(`/api/songs/${ytId}/remove`);
+  if (dkId) navigator.sendBeacon(`/api/songs/${dkId}/remove`);
 });

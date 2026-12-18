@@ -4,6 +4,8 @@ torchaudio==2.5.1
 soundfile
 imageio-ffmpeg
 yt-dlp[default]
+numpy
+silero-vad==5.1.2
 fastapi
 uvicorn
 python-multipart

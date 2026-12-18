@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import STATIC
 from backend.jobs import clear_data
-from backend.routes import mixer, songs, system, youtube
+from backend.routes import ducking, mixer, songs, system, youtube
 
 
 @asynccontextmanager
@@ -20,7 +20,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 # Add new features here: create backend/routes/<feature>.py and include its router.
-for module in (system, songs, mixer, youtube):
+for module in (system, songs, mixer, youtube, ducking):
     app.include_router(module.router)
 
 

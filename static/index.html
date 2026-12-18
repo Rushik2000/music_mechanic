@@ -31,7 +31,37 @@
 </div>
 <div class="card" id="ytresult" hidden>
 <b id="yttitle" style="overflow-wrap:anywhere"></b>
-<div class="actions" style="margin-top:12px"><button id="ytdl">Download MP3</button><button id="ytmix">Send to Mixer</button><button id="ytdiscard">New Link</button></div>
+<div class="actions" style="margin-top:12px"><button id="ytdl">Download MP3</button><button id="ytmix">Send to Mixer</button><button id="ytdiscard">New link</button></div>
+</div>
+</section>
+<section id="tab-ducking" hidden>
+<h1>duck the music.</h1>
+<div id="dkvoice"></div>
+<div id="dkinst"></div>
+<div class="card">
+<b>Line them up</b>
+<p style="color:var(--mute);margin-top:4px">Press Play together, then drag the pink voice lane (or use the buttons) until it fits the music. Click the blue lane to choose where playback starts.</p>
+<canvas id="dkmix" width="600" height="150" role="img" aria-label="Timeline of the instrumental and your voice. Drag the lower lane to move your voice."></canvas>
+<p id="dkinfo" style="color:var(--mute)"></p>
+<div class="actions"><button id="dkplay" disabled>Play together</button></div>
+<p style="margin:14px 0 0;color:var(--mute)">Move your voice earlier or later:</p>
+<div class="actions" id="dknudge" style="margin-top:6px"><button data-nudge="-1" aria-label="Move voice 1 second earlier" disabled>−1 s</button><button data-nudge="-0.1" aria-label="Move voice 0.1 seconds earlier" disabled>−0.1 s</button><button data-nudge="0.1" aria-label="Move voice 0.1 seconds later" disabled>+0.1 s</button><button data-nudge="1" aria-label="Move voice 1 second later" disabled>+1 s</button></div>
+</div>
+<div class="card">
+<label for="dkpreset"><b>Style</b></label>
+<select id="dkpreset" class="field"></select>
+<label class="chk"><input type="checkbox" id="dkclean" checked> Clean up my voice (removes rumble, evens out volume)</label>
+<label class="chk"><input type="checkbox" id="dknoise"> Reduce background noise</label>
+<details><summary>Advanced</summary><div id="dkadv" class="dk-grid"></div></details>
+<button id="dkgo" disabled>Duck it</button>
+<div id="dkloader" hidden aria-hidden="true"></div>
+<p id="dkmsg" role="status" style="color:var(--mute);overflow-wrap:anywhere"></p>
+</div>
+<div class="card" id="dkresult" hidden>
+<b>Your mix is ready</b>
+<audio id="dkplayer" controls style="width:100%;margin-top:10px"></audio>
+<p id="dkdetail" style="color:var(--mute)"></p>
+<div class="actions"><button id="dkdl">Download MP3</button><button id="dknew">Start over</button></div>
 </div>
 </section>
 <section id="tab-profile" hidden>
@@ -42,10 +72,12 @@
 <nav aria-label="Features">
 <button data-tab="mixer" aria-pressed="true">Mixer</button>
 <button data-tab="yt" aria-pressed="false" aria-label="YouTube to MP3">YT - mp3</button>
+<button data-tab="ducking" aria-pressed="false">Ducking</button>
 <button data-tab="profile" aria-pressed="false" aria-label="Profile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7"/></svg></button>
 </nav>
 <script src="/static/js/common.js"></script>
 <script src="/static/js/mixer.js"></script>
 <script src="/static/js/youtube.js"></script>
+<script src="/static/js/ducking.js"></script>
 <script src="/static/js/main.js"></script>
 </body></html>
